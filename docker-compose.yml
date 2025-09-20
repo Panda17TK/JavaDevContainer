@@ -1,0 +1,64 @@
+version: "3.9"
+services:
+  ide:
+    build:
+      context: ./docker/ide
+      dockerfile: Dockerfile
+      args:
+        - TIMEZONE=${TIMEZONE}
+    container_name: java-ide
+    environment:
+      - PASSWORD=${CODE_SERVER_PASSWORD}
+      - TZ=${TIMEZONE}
+      - LANG=ja_JP.UTF-8
+      - LC_ALL=ja_JP.UTF-8
+    ports:
+      - "8443:8443"   # code-server
+    volumes:
+      - ./workspace:/home/dev/workspace
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./docker/web
+      dockerfile: Dockerfile
+      args:
+        - TIMEZONE=${TIMEZONE}
+    container_name: java-web
+    environment:
+      - TZ=${TIMEZONE}
+    ports:
+      - "8080:8080"   # Tomcat
+    volumes:
+      # IDE で編集 → Gradle で build → 生成WARをTomcatへ
+      - ./workspace:/home/dev/workspace
+    depends_on:
+      - ide
+    command: ["/bin/bash", "-lc", "/entrypoint/run.sh"]
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8.4
+    container_name: java-mysql
+    environment:
+      - TZ=${TIMEZONE}
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+    command: ["mysqld",
+      "--character-set-server=utf8mb4",
+      "--collation-server=utf8mb4_0900_ai_ci"]
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL","mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+volumes:
+  mysql_data:

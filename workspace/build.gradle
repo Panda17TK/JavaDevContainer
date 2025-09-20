@@ -1,0 +1,11 @@
+plugins {
+    id 'java'
+    id 'war'
+}
+group = 'com.example'
+version = '1.0-SNAPSHOT'
+repositories { mavenCentral() }
+dependencies {
+    providedCompile 'jakarta.servlet:jakarta.servlet-api:5.0.0'
+}
+tasks.named('war') { archiveFileName = 'ROOT.war' }
